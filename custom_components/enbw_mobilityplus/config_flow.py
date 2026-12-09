@@ -116,6 +116,24 @@ class OptionsFlow(config_entries.OptionsFlow):
                         for key in ("tariff_started_on", "tariff_next_switch_on")
                     },
                     vol.Required(
+                        "stats_group_by",
+                        default=self.config_entry.options.get("stats_group_by", "none"),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=["none", "auth_type", "plug_type", "operator"],
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required(
+                        "stats_period",
+                        default=self.config_entry.options.get("stats_period", "month"),
+                    ): selector.SelectSelector(
+                        selector.SelectSelectorConfig(
+                            options=["day", "month", "year", "all"],
+                            mode=selector.SelectSelectorMode.DROPDOWN,
+                        )
+                    ),
+                    vol.Required(
                         "update_hours", default=self.config_entry.options.get("update_hours", 6)
                     ): vol.All(vol.Coerce(int), vol.Range(min=1, max=24)),
                     vol.Required(

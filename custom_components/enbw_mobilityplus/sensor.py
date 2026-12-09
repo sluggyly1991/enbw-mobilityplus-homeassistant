@@ -1,9 +1,12 @@
-"""Latest charge, period totals and visited stations."""
+"""Latest charge, period totals, visited stations and opt-in grouped statistics."""
+
+import re
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
+from .analytics import current_period
 from .const import DOMAIN
 
 PARALLEL_UPDATES = 0
@@ -101,10 +104,35 @@ async def async_setup_entry(hass, entry, async_add_entities):
     add_stations()
     entry.async_on_unload(coordinator.async_add_listener(add_stations))
 
+    group_by = entry.options.get("stats_group_by", "none")
+    period = entry.options.get("stats_period", "month")
+    known_stats = set()
+
+    def add_stats():
+        stats = coordinator.data.get("stats") if coordinator.data else None
+        if not stats:
+            return
+        new = [
+            entry_key["key"] for entry_key in stats["by_key"] if entry_key["key"] not in known_stats
+        ]
+        known_stats.update(new)
+        if new:
+            async_add_entities(
+                [
+                    GroupStatsSensor(coordinator, entry.entry_id, key, group_by, period)
+                    for key in new
+                ]
+            )
+
+    add_stats()
+    entry.async_on_unload(coordinator.async_add_listener(add_stats))
+
 
 class EnBWSensor(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
-    _unrecorded_attributes = frozenset({"sessions", "stations", "months"})
+    _unrecorded_attributes = frozenset(
+        {"sessions", "stations", "months", "auth_types", "auth_type_months", "auth_type_years"}
+    )
 
     def __init__(self, coordinator, entry_id, key, name, unit, device_class, scope):
         super().__init__(coordinator)
@@ -180,6 +208,11 @@ class EnBWSensor(CoordinatorEntity, SensorEntity):
             ]
             attrs["display_limit"] = 50
             attrs["months"] = data["months"]
+            # Splits by authentication (APP / RFID / AUTOCHARGE); small enough for a
+            # state attribute and kept out of the recorder via _unrecorded_attributes.
+            attrs["auth_types"] = data.get("auth_types", [])
+            attrs["auth_type_months"] = data.get("auth_type_months", [])
+            attrs["auth_type_years"] = data.get("auth_type_years", [])
         if self.key == "station_count":
             attrs["stations"] = [
                 {**s, **self.coordinator.station_live(s)} for s in data["stations"]
@@ -222,3 +255,57 @@ class StationSensor(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self):
         station = self.station
         return {**station, **self.coordinator.station_live(station)} if station else None
+
+
+class GroupStatsSensor(CoordinatorEntity, SensorEntity):
+    """Opt-in energy total of one group (auth type, plug type, operator) per period.
+
+    Created only when the `stats_group_by` option is set. The state is the running
+    period's energy; the attribute `periods` carries the recent series for charts.
+    """
+
+    _attr_has_entity_name = True
+    _attr_icon = "mdi:chart-donut"
+    _unrecorded_attributes = frozenset({"periods", "all_time"})
+
+    PERIOD_LABELS = {"day": "Tag", "month": "Monat", "year": "Jahr", "all": "Gesamt"}
+
+    def __init__(self, coordinator, entry_id, group, group_by, period):
+        super().__init__(coordinator)
+        self.group, self.group_by, self.period = group, group_by, period
+        slug = re.sub(r"[^a-z0-9]+", "_", str(group).casefold()).strip("_") or "unknown"
+        self._attr_unique_id = f"{entry_id}_stats_{group_by}_{slug}"
+        self._attr_name = f"Statistik {group} {self.PERIOD_LABELS.get(period, period)}"
+        self._attr_native_unit_of_measurement = "kWh"
+        self._attr_device_class = SensorDeviceClass.ENERGY
+        self._attr_device_info = {
+            "identifiers": {(DOMAIN, entry_id)},
+            "name": "EnBW mobility+",
+            "manufacturer": "EnBW",
+        }
+
+    def _stats(self):
+        return self.coordinator.data.get("stats") or {}
+
+    def _buckets(self):
+        return [b for b in self._stats().get("buckets", []) if b["key"] == self.group]
+
+    @property
+    def native_value(self):
+        running = current_period(dt_util.now(), self.period)
+        for bucket in self._buckets():
+            if bucket["period"] == running:
+                return bucket["energy"]
+        return 0.0
+
+    @property
+    def extra_state_attributes(self):
+        totals = next((k for k in self._stats().get("by_key", []) if k["key"] == self.group), None)
+        return {
+            "group": self.group,
+            "group_by": self.group_by,
+            "period": self.period,
+            "current_period": current_period(dt_util.now(), self.period),
+            "periods": self._buckets()[:12],
+            "all_time": {k: v for k, v in (totals or {}).items() if k != "key"},
+        }
