@@ -1,3 +1,33 @@
+get_stats:
+  name: Lade- und Kostenstatistik
+  description: Summen pro Zeitraum (Tag, Monat, Jahr, gesamt) und Gruppe (Authentifizierung, Steckertyp, Betreiber, Station) aus den aktuellen Daten des Koordinators. Loest keine neue EnBW-Anfrage aus.
+  fields:
+    config_entry_id:
+      name: Konto
+      selector:
+        config_entry:
+          integration: enbw_mobilityplus
+    period:
+      name: Zeitraum
+      default: month
+      selector:
+        select:
+          options:
+            - day
+            - month
+            - year
+            - all
+    group_by:
+      name: Gruppierung
+      default: auth_type
+      selector:
+        select:
+          options:
+            - auth_type
+            - plug_type
+            - operator
+            - station
+
 get_history:
   name: Ladehistorie abrufen
   description: Ruft die jüngsten Ladevorgänge seitenweise ab. Die Antwort enthält sessions und limit_reached.

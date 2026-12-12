@@ -120,8 +120,9 @@ Entities belong to one EnBW account device. Home Assistant generates the actual 
 | --- | --- |
 | Latest charge | kWh, EUR, timestamp, seconds, nominal ct/kWh, operator, address, connector, fee, discount, average kW |
 | Month / previous month / year / captured history | kWh, EUR, number of charges, effective EUR/kWh |
-| History | Number of captured sessions; latest 50 sessions and monthly totals as current attributes |
+| History | Number of captured sessions; latest 50 sessions, monthly totals and the authentication split (all-time, monthly, yearly) as current attributes |
 | Stations | Number of visited stations; one map-ready sensor per visited station with historical totals and matched live points |
+| Grouped statistics (opt-in) | One energy sensor per group value (authentication, connector or operator) for the selected period, with cost, count, price and the recent buckets as current attributes |
 | Refresh | Button and timestamp of the last successful history fetch |
 
 See [dashboard examples](examples/README.md) to build a native dashboard without third-party cards. Examples contain placeholders only. Installing the integration does not change your dashboards or add a dashboard automatically.
@@ -140,6 +141,30 @@ Totals cover **only the fetched history**. `history_limit_reached: true` signals
 
 These are discrete public charging sessions and period summaries, not a cumulative meter suitable for the Home Assistant Energy dashboard. Historic sessions and running totals may change if the provider corrects billing.
 
+### Opt-in grouped statistics
+
+Two options under **Configure** enable an optional split of energy and cost by
+group. `stats_group_by` chooses the dimension (`none`, `auth_type`, `plug_type`,
+`operator`) and `stats_period` the period (`day`, `month`, `year`, `all`). The
+default `none` adds no entities.
+
+Opt-in here means the **additional sensors and the configurable `stats` split**.
+The authentication split is not gated: the history sensor always carries
+`auth_types`, `auth_type_months` and `auth_type_years` as unrecorded attributes,
+because it costs one pass over the already fetched rows.
+
+With a grouping selected, the integration adds one sensor per group value found in
+the fetched history, for example one each for `APP`, `RFID` and `AUTOCHARGE`. The
+state is the **running period's energy** in kWh; attributes contain that period's
+count, cost, blocking fees, discounts and effective price, the recent bucket series
+(`periods`) and all-time totals (`all_time`) of the group.
+
+Grouping by station is not offered because one sensor per visited station already
+exists, including the live charge-point link. A split by card is impossible: the
+API does not return the card number (`chargingCardNr` stays empty), so card charges
+appear under `RFID`. Buckets use the session start in Home Assistant's timezone,
+like the other period totals, and the attribute lists are excluded from Recorder.
+
 ## Actions
 
 In **Tools → Actions** (Developer Tools on older versions), run:
@@ -157,6 +182,15 @@ action: enbw_mobilityplus.get_stations
 ```
 
 Returns cached station totals, matched live points and the history-limit flag. The optional `config_entry_id` selects an account. Both actions return response data; scripts must capture it using `response_variable`.
+
+```yaml
+action: enbw_mobilityplus.get_stats
+data:
+  period: month          # day | month | year | all
+  group_by: auth_type    # auth_type | plug_type | operator | station
+```
+
+Returns `sessions`, `totals`, `buckets` (one entry per period and group) and `by_key` (all-time per group). Unlike `get_history` this works on the coordinator's cached data and does not trigger an EnBW request; the optional `config_entry_id` selects an account.
 
 Use the **History refresh** button to update the sensors and cached history. Set the refresh interval and limit under the integration's **Configure** menu.
 

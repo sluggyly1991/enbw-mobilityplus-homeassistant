@@ -93,7 +93,8 @@ Basis sind die letzten drei vollständigen Monate inklusive Nullmonaten und nur 
 - Letzte Ladung: kWh, Kosten, Beginn, Dauer, Betreiber, Adresse, Steckertyp, nomineller Preis, Blockiergebühr, Rabatt und mittlere Leistung.
 - Monat, Vormonat, Jahr und erfasste Historie: Energie, Kosten, Ladeanzahl und energiegewichteter Effektivpreis.
 - Besuchte Stationen: Summen, Koordinaten für die Karte und zugeordnete Live-Ladepunkte.
-- Historie: jüngste 50 Datensätze als aktuelle Attribute; umfangreiche Listen werden nicht im Recorder aufgezeichnet.
+- Historie: jüngste 50 Datensätze, Monatssummen und die Aufteilung nach Authentifizierung (gesamt, monatlich, jährlich) als aktuelle Attribute; umfangreiche Listen werden nicht im Recorder aufgezeichnet.
+- Gruppierte Statistik (optional): je Gruppe ein Energie-Sensor für den laufenden Zeitraum, mit Kosten, Anzahl, Preis und den letzten Zeiträumen als Attribute.
 - Aktualisieren-Button und letzte erfolgreiche Aktualisierung.
 
 Die tatsächlichen Entity-IDs hängen von Sprache, Namen und Bereich ab. Die vier ursprünglichen Sensoren behalten ihre eindeutigen IDs. [Dashboard-Beispiele](examples/README.md) enthalten nur Platzhalter und benötigen keine zusätzlichen Karten. Die Installation verändert kein bestehendes Dashboard.
@@ -123,6 +124,17 @@ action: enbw_mobilityplus.get_stations
 ```
 
 liefert zwischengespeicherte Stationssummen und verknüpfte Live-Ladepunkte. In Skripten ist für die Antworten eine `response_variable` anzugeben.
+
+Für die optionale Aufteilung nach Authentifizierung, Steckertyp oder Betreiber bietet das **Konfigurieren**-Menü die Felder `stats_group_by` (`none`, `auth_type`, `plug_type`, `operator`) und `stats_period` (`day`, `month`, `year`, `all`, Standard `month`). Mit `none` entstehen keine zusätzlichen Sensoren. Optional ist dabei die **zusätzliche Sensorreihe und die konfigurierbare `stats`-Aufteilung**: die Aufteilung nach Authentifizierung wird immer berechnet und liegt am Historien-Sensor als `auth_types`, `auth_type_months` und `auth_type_years` vor (vom Recorder ausgeschlossen), weil sie nur einen Durchlauf über die bereits geladenen Datensätze kostet. Gruppierung nach Station entfällt, weil bereits je Station ein Sensor existiert; eine Aufteilung nach Karte ist nicht möglich, weil die API keine Kartennummer liefert (`chargingCardNr` bleibt leer).
+
+```yaml
+action: enbw_mobilityplus.get_stats
+data:
+  period: month
+  group_by: auth_type
+```
+
+liefert `sessions`, `totals`, `buckets` und `by_key` aus den zwischengespeicherten Daten des Koordinators, also ohne neue EnBW-Anfrage.
 
 Zeiträume beziehen sich auf den Beginn der Ladung in der HASS-Zeitzone. Die Summen gelten nur für die erfassten Datensätze. `history_limit_reached: true` warnt vor einer erreichten Grenze; auch EnBW kann Daten begrenzen oder nachträglich korrigieren. Dies ist kein dauerhaftes Archiv und kein rückwirkender Import in die Energie-Statistik. Die mittlere Leistung wird aus Energie und Dauer berechnet, nicht live gemessen.
 

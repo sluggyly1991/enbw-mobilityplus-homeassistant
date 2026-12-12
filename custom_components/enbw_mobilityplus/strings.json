@@ -31,6 +31,8 @@
       "init": {
         "title": "Charging history options",
         "data": {
+          "stats_group_by": "Statistics grouping",
+          "stats_period": "Statistics period",
           "update_hours": "Update interval (hours)",
           "history_limit": "Maximum charging sessions",
           "current_tariff": "Your current tariff",

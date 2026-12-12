@@ -8,7 +8,7 @@ from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .analytics import summarize
+from .analytics import PERIODS, grouped_stats, summarize
 from .api import APIError, AuthenticationError
 from .const import DOMAIN
 from .tariff import compare_tariffs
@@ -90,9 +90,16 @@ class EnBWCoordinator(DataUpdateCoordinator):
 
     async def _async_update_data(self):
         history = await self.history(self.entry.options.get("history_limit", 1000))
+        group_by = self.entry.options.get("stats_group_by", "none")
+        period = self.entry.options.get("stats_period", "month")
+        if period not in PERIODS:
+            period = "month"
         return {
             **history,
             **summarize(history, dt_util.now()),
+            "stats": grouped_stats(history["sessions"], dt_util.now(), period, group_by)
+            if group_by != "none"
+            else None,
             "tariff": compare_tariffs(history, dt_util.now(), self.entry.options),
             "updated_at": dt_util.utcnow().isoformat(),
         }

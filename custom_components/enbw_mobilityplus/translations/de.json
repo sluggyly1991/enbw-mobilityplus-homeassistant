@@ -31,6 +31,8 @@
       "init": {
         "title": "Ladehistorie konfigurieren",
         "data": {
+          "stats_group_by": "Statistik-Gruppierung",
+          "stats_period": "Statistik-Zeitraum",
           "update_hours": "Aktualisierung alle … Stunden",
           "history_limit": "Maximale Anzahl Ladevorgänge",
           "current_tariff": "Dein aktueller Tarif",

@@ -5,6 +5,7 @@ from homeassistant.core import SupportsResponse
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.util import dt as dt_util
 
+from .analytics import grouped_stats
 from .api import Account
 from .const import DOMAIN
 from .coordinator import EnBWCoordinator
@@ -85,6 +86,46 @@ async def async_setup_entry(hass, entry):
             "get_stations",
             get_stations,
             schema=vol.Schema({vol.Optional("config_entry_id"): str}),
+            supports_response=SupportsResponse.ONLY,
+        )
+    if not hass.services.has_service(DOMAIN, "get_stats"):
+
+        async def get_stats(call):
+            entries = [
+                e
+                for e in hass.config_entries.async_entries(DOMAIN)
+                if getattr(e, "runtime_data", None) is not None
+            ]
+            entry_id = call.data.get("config_entry_id")
+            if entry_id:
+                entries = [e for e in entries if e.entry_id == entry_id]
+            if len(entries) != 1:
+                raise HomeAssistantError(
+                    "Bitte genau ein geladenes EnBW-Konto ueber config_entry_id waehlen"
+                )
+            # Uses the coordinator's current data: no extra EnBW request or login.
+            return grouped_stats(
+                entries[0].runtime_data.data["sessions"],
+                dt_util.now(),
+                call.data["period"],
+                call.data["group_by"],
+            )
+
+        hass.services.async_register(
+            DOMAIN,
+            "get_stats",
+            get_stats,
+            schema=vol.Schema(
+                {
+                    vol.Optional("config_entry_id"): str,
+                    vol.Optional("period", default="month"): vol.In(
+                        ["day", "month", "year", "all"]
+                    ),
+                    vol.Optional("group_by", default="auth_type"): vol.In(
+                        ["auth_type", "plug_type", "operator", "station"]
+                    ),
+                }
+            ),
             supports_response=SupportsResponse.ONLY,
         )
     if not hass.services.has_service(DOMAIN, "record_tariff_change"):
