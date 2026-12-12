@@ -161,3 +161,29 @@ class GroupedStatsTest(unittest.TestCase):
             a.grouped_stats([], self.now(), "week", "auth_type")
         with self.assertRaises(ValueError):
             a.grouped_stats([], self.now(), "month", "card")
+
+    def test_group_identity_is_distinct_for_similar_labels(self):
+        # Slugs alone collapse these pairs; the digest keeps them apart.
+        labels = [
+            "A-B",
+            "A B",
+            "a_b",
+            "AB",
+            "Ladesäule Nord",
+            "Ladesaule Nord",
+            "Ladesäule-Nord",
+            "",
+            "UNKNOWN",
+            "unknown",
+        ]
+        identities = [a.group_identity(label) for label in labels]
+        self.assertEqual(len(set(identities)), len(labels))
+        self.assertEqual(a.group_identity("A-B"), a.group_identity("A-B"))
+        self.assertNotEqual(a.group_identity("A-B"), a.group_identity("A B"))
+
+    def test_group_identity_stays_readable_and_bounded(self):
+        identity = a.group_identity("A-B Operator")
+        self.assertTrue(identity.startswith("a_b_operator_"))
+        long_identity = a.group_identity("Operator " * 40)
+        self.assertLessEqual(len(long_identity), 24 + 1 + 8)
+        self.assertEqual(len(long_identity.rsplit("_", 1)[1]), 8)

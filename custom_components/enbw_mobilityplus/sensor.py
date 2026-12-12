@@ -1,12 +1,10 @@
 """Latest charge, period totals, visited stations and opt-in grouped statistics."""
 
-import re
-
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
-from .analytics import current_period
+from .analytics import current_period, group_identity
 from .const import DOMAIN
 
 PARALLEL_UPDATES = 0
@@ -273,8 +271,7 @@ class GroupStatsSensor(CoordinatorEntity, SensorEntity):
     def __init__(self, coordinator, entry_id, group, group_by, period):
         super().__init__(coordinator)
         self.group, self.group_by, self.period = group, group_by, period
-        slug = re.sub(r"[^a-z0-9]+", "_", str(group).casefold()).strip("_") or "unknown"
-        self._attr_unique_id = f"{entry_id}_stats_{group_by}_{slug}"
+        self._attr_unique_id = f"{entry_id}_stats_{group_by}_{group_identity(group)}"
         self._attr_name = f"Statistik {group} {self.PERIOD_LABELS.get(period, period)}"
         self._attr_native_unit_of_measurement = "kWh"
         self._attr_device_class = SensorDeviceClass.ENERGY

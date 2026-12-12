@@ -1,6 +1,7 @@
 """Charging analytics without Home Assistant dependencies."""
 
 import hashlib
+import re
 from datetime import datetime
 from decimal import Decimal
 
@@ -71,6 +72,19 @@ def group_value(row, group_by):
     if group_by == "station":
         return row.get("address") or "UNKNOWN"
     raise ValueError(f"Unknown group_by: {group_by}")
+
+
+def group_identity(group):
+    """Collision-resistant entity key for a group label: readable slug plus digest.
+
+    Slugs alone collide for distinct labels ("A-B" vs "A B", case-only
+    differences, non-ASCII labels), and Home Assistant rejects duplicate unique
+    IDs, so the exact label is hashed as well.
+    """
+    text = str(group)
+    slug = re.sub(r"[^a-z0-9]+", "_", text.casefold()).strip("_")[:24].strip("_")
+    digest = hashlib.sha256(text.encode()).hexdigest()[:8]
+    return f"{slug}_{digest}" if slug else digest
 
 
 def by_auth_type(rows):

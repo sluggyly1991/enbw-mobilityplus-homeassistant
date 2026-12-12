@@ -120,7 +120,7 @@ Entities belong to one EnBW account device. Home Assistant generates the actual 
 | --- | --- |
 | Latest charge | kWh, EUR, timestamp, seconds, nominal ct/kWh, operator, address, connector, fee, discount, average kW |
 | Month / previous month / year / captured history | kWh, EUR, number of charges, effective EUR/kWh |
-| History | Number of captured sessions; latest 50 sessions and monthly totals as current attributes |
+| History | Number of captured sessions; latest 50 sessions, monthly totals and the authentication split (all-time, monthly, yearly) as current attributes |
 | Stations | Number of visited stations; one map-ready sensor per visited station with historical totals and matched live points |
 | Grouped statistics (opt-in) | One energy sensor per group value (authentication, connector or operator) for the selected period, with cost, count, price and the recent buckets as current attributes |
 | Refresh | Button and timestamp of the last successful history fetch |
@@ -147,6 +147,11 @@ Two options under **Configure** enable an optional split of energy and cost by
 group. `stats_group_by` chooses the dimension (`none`, `auth_type`, `plug_type`,
 `operator`) and `stats_period` the period (`day`, `month`, `year`, `all`). The
 default `none` adds no entities.
+
+Opt-in here means the **additional sensors and the configurable `stats` split**.
+The authentication split is not gated: the history sensor always carries
+`auth_types`, `auth_type_months` and `auth_type_years` as unrecorded attributes,
+because it costs one pass over the already fetched rows.
 
 With a grouping selected, the integration adds one sensor per group value found in
 the fetched history, for example one each for `APP`, `RFID` and `AUTOCHARGE`. The
