@@ -35,6 +35,11 @@ def fetch_history(client, max_entries=1000):
 
 
 _LOGGER = logging.getLogger(__name__)
+# Auth0 rejects the default python-httpx agent before the password step.
+_BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+)
 
 
 class APIError(Exception):
@@ -132,6 +137,7 @@ class Account:
         self.close()
         self.client = EnBWMobilityPlusClient()
         try:
+            self.client.client.headers["User-Agent"] = _BROWSER_USER_AGENT
             self._call(lambda: self.client.login(self.email, self.password), "Anmeldung")
         except Exception:
             self.close()

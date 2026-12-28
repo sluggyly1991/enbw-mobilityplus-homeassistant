@@ -62,8 +62,10 @@ class HistoryTest(unittest.TestCase):
 
         class BrokenClient:
             closed = False
+            client = type("HTTP", (), {"headers": {}})()
 
             def login(self, *args):
+                assert self.client.headers["User-Agent"].startswith("Mozilla/5.0")
                 raise ValueError("failure")
 
             def close(self):
